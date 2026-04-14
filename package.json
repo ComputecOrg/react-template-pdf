@@ -1,0 +1,51 @@
+{
+  "name": "react-template-pdf",
+  "version": "0.1.0",
+  "description": "Write PDF templates in React+TypeScript, compile to Handlebars, generate PDFs with Puppeteer",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime/index.d.ts",
+      "import": "./dist/runtime/index.js"
+    },
+    "./compiler": {
+      "types": "./dist/compiler/index.d.ts",
+      "import": "./dist/compiler/index.js"
+    }
+  },
+  "bin": {
+    "rtpdf": "./dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "src/core/pagination.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest"
+  },
+  "keywords": ["pdf", "react", "template", "handlebars", "puppeteer"],
+  "license": "MIT",
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0"
+  },
+  "dependencies": {
+    "handlebars": "^4.7.8",
+    "puppeteer-core": "^22.0.0",
+    "esbuild": "^0.20.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "typescript": "^5.4.0",
+    "vitest": "^1.6.0"
+  }
+}
