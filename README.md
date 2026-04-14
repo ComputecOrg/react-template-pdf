@@ -148,6 +148,20 @@ The package includes automatic pagination CSS that prevents awkward page breaks:
 - Headings stay with their content
 - Figures stay together
 
+### Template Detection
+
+Only `.tsx` files with an `export default` are compiled as templates. Files without a default export (helper components, utilities) are ignored by the build. This lets you organize templates in subfolders with shared components:
+
+```
+src/templates/
+├── invoice/
+│   ├── invoice.tsx        # Has export default → compiled as template
+│   ├── Table.tsx           # No default export → ignored (helper component)
+│   └── formatters.ts       # No default export → ignored (utility)
+├── receipt/
+│   └── receipt.tsx         # Has export default → compiled as template
+```
+
 ## CLI
 
 ```bash

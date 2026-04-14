@@ -89,10 +89,33 @@ function resolveInputFiles(input: string): string[] {
   }
 
   if (stat.isDirectory()) {
-    return fs.readdirSync(input)
-      .filter(f => f.endsWith('.tsx') && !f.includes('.test.'))
-      .map(f => path.join(input, f))
+    return findTsxFiles(input)
   }
 
   return []
+}
+
+function hasDefaultExport(filePath: string): boolean {
+  const source = fs.readFileSync(filePath, 'utf-8')
+  return /export\s+default\s/.test(source)
+}
+
+function findTsxFiles(dir: string): string[] {
+  const results: string[] = []
+  const entries = fs.readdirSync(dir, { withFileTypes: true })
+
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      results.push(...findTsxFiles(fullPath))
+    } else if (
+      entry.name.endsWith('.tsx') &&
+      !entry.name.includes('.test.') &&
+      hasDefaultExport(fullPath)
+    ) {
+      results.push(fullPath)
+    }
+  }
+
+  return results
 }
