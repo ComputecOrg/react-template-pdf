@@ -1,2 +1,5 @@
 export { validateTemplate, validateTemplates } from './validate.js'
 export type { ValidationResult } from './validate.js'
+export { compileTemplate } from './compile.js'
+export type { CompileResult } from './compile.js'
+export { wrapWithHTMLDoc, generateTailwindCSS, inlinePaginationCSS } from './css.js'
