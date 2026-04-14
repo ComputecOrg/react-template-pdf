@@ -1,1 +1,1 @@
-export {}
+export { useTemplate, createTemplateProxy } from './proxy.js'
