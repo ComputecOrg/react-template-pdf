@@ -1,0 +1,10 @@
+{
+  "nomeCliente": "João Silva",
+  "valorMensal": 650.00,
+  "coberturas": [
+    { "nome": "Incêndio", "valor": 50000 },
+    { "nome": "Roubo", "valor": 30000 },
+    { "nome": "Danos Elétricos", "valor": 15000 }
+  ],
+  "temDesconto": true
+}

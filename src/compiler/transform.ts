@@ -57,6 +57,11 @@ export async function extractTransform(filePath: string): Promise<TransformResul
             'export const Fragment = null;',
             'export const createElement = () => null;',
             'export function useTemplate() { return {}; }',
+            'export function PageBreak() { return null; }',
+            'export function KeepTogether() { return null; }',
+            'export function asset() { return ""; }',
+            'export function resolveAsset() { return ""; }',
+            'export function setAssetBasePath() {}',
           ].join('\n'),
           loader: 'js',
         }))
