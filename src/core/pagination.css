@@ -1,0 +1,33 @@
+/* react-template-pdf — Smart Pagination Defaults */
+
+/* Never break inside a table row */
+tr {
+  page-break-inside: avoid;
+}
+
+/* Never leave a heading orphaned at the bottom of a page */
+h1, h2, h3, h4, h5, h6 {
+  page-break-after: avoid;
+  orphans: 2;
+  widows: 2;
+}
+
+/* Keep figures (image + caption) together */
+figure {
+  page-break-inside: avoid;
+}
+
+/* Keep label/value pairs together */
+dl, .field-group {
+  page-break-inside: avoid;
+}
+
+/* Keep definition terms with their descriptions */
+dt {
+  page-break-after: avoid;
+}
+
+/* Avoid breaking inside blockquotes and pre blocks */
+blockquote, pre {
+  page-break-inside: avoid;
+}
