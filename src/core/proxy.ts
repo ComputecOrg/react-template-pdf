@@ -72,7 +72,18 @@ function serializeNode(node: any): string {
       }
       const { children, ...rest } = props
       const attrs = Object.entries(rest)
-        .map(([k, v]) => ` ${k}="${String(v)}"`)
+        .map(([k, v]) => {
+          if (k === 'style' && typeof v === 'object' && v !== null) {
+            const css = Object.entries(v)
+              .map(([prop, val]) => {
+                const cssProp = prop.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`)
+                return `${cssProp}:${val}`
+              })
+              .join(';')
+            return ` style="${css}"`
+          }
+          return ` ${k}="${String(v)}"`
+        })
         .join('')
       const innerHtml = serializeNode(children)
       return `<${type}${attrs}>${innerHtml}</${type}>`

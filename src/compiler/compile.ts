@@ -3,13 +3,13 @@ import path from 'path'
 import fs from 'fs'
 import os from 'os'
 import { execSync } from 'child_process'
-import { createRequire } from 'module'
 
-// Resolve the project root's node_modules so esbuild can find react etc.
-// __filename is not available in ESM, so we use import.meta.url approach via createRequire.
-const _require = createRequire(import.meta.url)
-const projectNodeModules = path.dirname(_require.resolve('react/package.json'))
-  .split('node_modules')[0] + 'node_modules'
+// Resolve node_modules from the host project (cwd), NOT from this package's
+// location. This ensures esbuild uses the host project's React version, not
+// a potentially different version nested in this package's own node_modules.
+function resolveHostNodeModules(): string {
+  return path.resolve(process.cwd(), 'node_modules')
+}
 
 export interface CompileResult {
   html: string
@@ -22,7 +22,7 @@ export async function compileTemplate(filePath: string): Promise<CompileResult> 
   const absolutePath = path.resolve(filePath).replace(/\\/g, '/')
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtpdf-'))
-  const outFile = path.join(tmpDir, 'bundle.mjs')
+  const outFile = path.join(tmpDir, 'bundle.cjs')
 
   // Create wrapper that renders the component in build mode.
   // globalThis.__RTPDF_MODE__ is set before createElement so that useTemplate
@@ -45,13 +45,19 @@ process.stdout.write(html);
       entryPoints: [wrapperFile],
       bundle: true,
       outfile: outFile,
-      format: 'esm',
+      format: 'cjs',
       platform: 'node',
       target: 'node18',
-      nodePaths: [projectNodeModules],
+      nodePaths: [resolveHostNodeModules()],
+      alias: {
+        'react': path.resolve(resolveHostNodeModules(), 'react'),
+        'react-dom': path.resolve(resolveHostNodeModules(), 'react-dom'),
+        'react/jsx-runtime': path.resolve(resolveHostNodeModules(), 'react', 'jsx-runtime'),
+        'react/jsx-dev-runtime': path.resolve(resolveHostNodeModules(), 'react', 'jsx-dev-runtime'),
+      },
       define: { 'process.env.NODE_ENV': '"production"' },
       banner: {
-        js: `import { createRequire } from 'module'; const require = createRequire(import.meta.url);`,
+        js: '',
       },
     })
 

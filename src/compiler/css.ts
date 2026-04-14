@@ -1,11 +1,14 @@
 import fs from 'fs'
 import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __esmDirname = path.dirname(fileURLToPath(import.meta.url))
 
 export function inlinePaginationCSS(): string {
-  // Try multiple locations since we might be running from src or dist
   const candidates = [
     path.resolve(process.cwd(), 'src/core/pagination.css'),
-    path.resolve(__dirname, '../core/pagination.css'),
+    path.resolve(__esmDirname, '../core/pagination.css'),
+    path.resolve(process.cwd(), 'node_modules/react-template-pdf/src/core/pagination.css'),
   ]
 
   for (const candidate of candidates) {
