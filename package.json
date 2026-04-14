@@ -30,7 +30,16 @@
     "test:watch": "vitest"
   },
   "keywords": ["pdf", "react", "template", "handlebars", "puppeteer"],
+  "author": "Matheus de Carvalho Jesus",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ComputecOrg/react-template-pdf.git"
+  },
+  "homepage": "https://github.com/ComputecOrg/react-template-pdf#readme",
+  "bugs": {
+    "url": "https://github.com/ComputecOrg/react-template-pdf/issues"
+  },
   "peerDependencies": {
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0"
