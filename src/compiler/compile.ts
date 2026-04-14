@@ -49,12 +49,16 @@ process.stdout.write(html);
       platform: 'node',
       target: 'node18',
       nodePaths: [projectNodeModules],
+      define: { 'process.env.NODE_ENV': '"production"' },
       banner: {
         js: `import { createRequire } from 'module'; const require = createRequire(import.meta.url);`,
       },
     })
 
-    const rawHtml = execSync(`node "${outFile}"`, { encoding: 'utf-8' })
+    const rawHtml = execSync(`node "${outFile}"`, {
+      encoding: 'utf-8',
+      env: { ...process.env, NODE_ENV: 'production' },
+    })
     // Strip the <rtpdf-raw> wrapper elements inserted by the build proxy.
     // These are used to pass Handlebars expressions through renderToStaticMarkup
     // without HTML escaping (via dangerouslySetInnerHTML).

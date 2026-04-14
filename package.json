@@ -1,6 +1,6 @@
 {
   "name": "react-template-pdf",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Write PDF templates in React+TypeScript, compile to Handlebars, generate PDFs with Puppeteer",
   "type": "module",
   "exports": {
