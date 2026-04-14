@@ -49,30 +49,27 @@ function createDevProxy(value: unknown): any {
 
 // ─── Build-mode proxy ────────────────────────────────────────────────────────
 
-// Symbols used by React to identify elements and fragments
-const REACT_ELEMENT_TYPE = Symbol.for('react.element')
-const REACT_FRAGMENT_TYPE = Symbol.for('react.fragment')
+import React from 'react'
 
 /**
  * Minimal serializer for React element trees produced in build mode.
- * Used to convert the inner JSX of $each / $if callbacks to an HTML string.
+ * Uses React.isValidElement for reliable detection across React versions.
  */
 function serializeNode(node: any): string {
   if (node === null || node === undefined || node === false || node === true) return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(serializeNode).join('')
-  if (typeof node === 'object') {
-    const type = node.$$typeof === REACT_ELEMENT_TYPE ? node.type : undefined
-    if (type === REACT_FRAGMENT_TYPE) {
-      return serializeNode(node.props.children)
+  if (React.isValidElement(node)) {
+    const element = node as React.ReactElement<any>
+    const type = element.type
+    if (type === React.Fragment) {
+      return serializeNode((element.props as any).children)
     }
     if (typeof type === 'string') {
-      const props = node.props ?? {}
-      // rtpdf-raw elements carry raw Handlebars/HTML content via dangerouslySetInnerHTML
+      const props = (element.props ?? {}) as Record<string, any>
       if (type === 'rtpdf-raw' && props.dangerouslySetInnerHTML) {
         return String(props.dangerouslySetInnerHTML.__html)
       }
-      // Regular HTML element
       const { children, ...rest } = props
       const attrs = Object.entries(rest)
         .map(([k, v]) => ` ${k}="${String(v)}"`)
@@ -80,29 +77,20 @@ function serializeNode(node: any): string {
       const innerHtml = serializeNode(children)
       return `<${type}${attrs}>${innerHtml}</${type}>`
     }
-    // Unknown object — try toString
-    return String(node)
+    return ''
   }
+  if (typeof node === 'object') return String(node)
   return ''
 }
 
 /**
- * Wraps a Handlebars string in a React element that renders it as raw (unescaped)
- * HTML. Uses a custom `rtpdf-raw` element with dangerouslySetInnerHTML so that
- * `renderToStaticMarkup` does not escape Handlebars/HTML syntax inside the string.
- * The compiler strips the `<rtpdf-raw>` wrapper tags in post-processing.
+ * Creates a real React element that renders raw (unescaped) HTML.
+ * Uses React.createElement for compatibility with all React versions.
  */
-function makeReactText(text: string): object {
-  return {
-    $$typeof: REACT_ELEMENT_TYPE,
-    type: 'rtpdf-raw',
-    props: { dangerouslySetInnerHTML: { __html: text } },
-    key: null,
-    ref: null,
-    toString: () => text,
-    valueOf: () => text,
-    [Symbol.toPrimitive]: () => text,
-  }
+function makeReactText(text: string): React.ReactElement {
+  return React.createElement('rtpdf-raw', {
+    dangerouslySetInnerHTML: { __html: text },
+  })
 }
 
 /**
@@ -112,28 +100,50 @@ function makeReactText(text: string): object {
 function createEachItemProxy(): any {
   const handler: ProxyHandler<object> = {
     get(_, prop) {
+      if (prop === Symbol.toPrimitive || prop === 'toString' || prop === 'valueOf') {
+        return () => `{{this}}`
+      }
       if (typeof prop === 'symbol') return undefined
-      // makeReactText already includes toString/valueOf/Symbol.toPrimitive
-      return makeReactText(`{{this.${prop}}}`)
+      // Return an object with both React element behavior (for JSX) and
+      // string coercion (for template literals like `${item.nome}`)
+      const text = `{{this.${prop}}}`
+      const element = makeReactText(text)
+      return new Proxy({ ...element }, {
+        get(target, p) {
+          if (p === Symbol.toPrimitive || p === 'toString' || p === 'valueOf') {
+            return () => text
+          }
+          return (target as any)[p]
+        },
+      })
     },
   }
   return new Proxy({}, handler)
 }
 
+// React internal properties that should NOT be intercepted as template paths
+const REACT_INTERNAL_PROPS = new Set([
+  '$$typeof', 'type', 'props', 'key', 'ref',
+  '_owner', '_store', '_self', '_source',
+])
+
 function createBuildProxy(path: string): any {
-  const handler: ProxyHandler<object> = {
-    get(_, prop) {
+  // Create a real React element and copy its properties to a plain object.
+  // We can't use the element directly as Proxy target because React elements
+  // have non-configurable properties that conflict with Proxy invariants.
+  const element = React.createElement('rtpdf-raw', {
+    dangerouslySetInnerHTML: { __html: `{{${path}}}` },
+  })
+  const target: Record<string | symbol, any> = {}
+  for (const key of Reflect.ownKeys(element as any)) {
+    target[key] = (element as any)[key]
+  }
+
+  const handler: ProxyHandler<any> = {
+    get(target, prop) {
       if (prop === Symbol.toPrimitive || prop === 'toString' || prop === 'valueOf') {
         return () => `{{${path}}}`
       }
-
-      // React checks these to identify React elements — expose them so React
-      // renders this proxy as a Fragment wrapping the Handlebars expression.
-      if (prop === '$$typeof') return REACT_ELEMENT_TYPE
-      if (prop === 'type') return REACT_FRAGMENT_TYPE
-      if (prop === 'props') return { children: `{{${path}}}` }
-      if (prop === 'key') return null
-      if (prop === 'ref') return null
 
       if (prop === '$each') {
         return (fn: (item: any) => any) => {
@@ -157,16 +167,25 @@ function createBuildProxy(path: string): any {
         }
       }
 
-      if (typeof prop === 'string') {
-        const childPath = `${path}.${prop}`
-        return createBuildProxy(childPath)
+      // Template data property — create nested proxy
+      if (typeof prop === 'string' && !REACT_INTERNAL_PROPS.has(prop)) {
+        return createBuildProxy(`${path}.${prop}`)
       }
 
-      return undefined
+      // React internal props and symbols — delegate to copied element props
+      return target[prop]
+    },
+
+    ownKeys(target) {
+      return Reflect.ownKeys(target)
+    },
+
+    getOwnPropertyDescriptor(target, prop) {
+      return Reflect.getOwnPropertyDescriptor(target, prop)
     },
   }
 
-  return new Proxy({}, handler)
+  return new Proxy(target, handler)
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────

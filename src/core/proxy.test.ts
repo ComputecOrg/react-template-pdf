@@ -51,22 +51,22 @@ describe('createTemplateProxy', () => {
       expect($.nome.toString()).toBe('{{nome}}')
     })
 
-    it('$each returns Handlebars each block', () => {
+    it('$each returns React element with Handlebars each block', () => {
       const $ = createTemplateProxy({ items: [] }, 'build')
       const result = $.items.$each((item: any) => `<li>${item.nome}</li>`)
-      expect(String(result)).toBe('{{#each items}}<li>{{this.nome}}</li>{{/each}}')
+      expect(result.props.dangerouslySetInnerHTML.__html).toBe('{{#each items}}<li>{{this.nome}}</li>{{/each}}')
     })
 
-    it('$if returns Handlebars if block', () => {
+    it('$if returns React element with Handlebars if block', () => {
       const $ = createTemplateProxy({ ativo: true }, 'build')
       const result = $.ativo.$if(() => '<p>Sim</p>')
-      expect(String(result)).toBe('{{#if ativo}}<p>Sim</p>{{/if}}')
+      expect(result.props.dangerouslySetInnerHTML.__html).toBe('{{#if ativo}}<p>Sim</p>{{/if}}')
     })
 
-    it('$if with else returns Handlebars if/else block', () => {
+    it('$if with else returns React element with Handlebars if/else block', () => {
       const $ = createTemplateProxy({ premium: true }, 'build')
       const result = $.premium.$if(() => '<b>Premium</b>', () => '<b>Básico</b>')
-      expect(String(result)).toBe('{{#if premium}}<b>Premium</b>{{else}}<b>Básico</b>{{/if}}')
+      expect(result.props.dangerouslySetInnerHTML.__html).toBe('{{#if premium}}<b>Premium</b>{{else}}<b>Básico</b>{{/if}}')
     })
 
     it('nested property returns dotted Handlebars path', () => {
@@ -77,7 +77,7 @@ describe('createTemplateProxy', () => {
     it('$each item properties use this. prefix', () => {
       const $ = createTemplateProxy({ items: [] }, 'build')
       const result = $.items.$each((item: any) => `${item.nome} ${item.valor}`)
-      expect(String(result)).toBe('{{#each items}}{{this.nome}} {{this.valor}}{{/each}}')
+      expect(result.props.dangerouslySetInnerHTML.__html).toBe('{{#each items}}{{this.nome}} {{this.valor}}{{/each}}')
     })
   })
 })
