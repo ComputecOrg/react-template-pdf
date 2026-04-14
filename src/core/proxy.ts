@@ -49,19 +49,72 @@ function createDevProxy(value: unknown): any {
 
 // ─── Build-mode proxy ────────────────────────────────────────────────────────
 
+// Symbols used by React to identify elements and fragments
+const REACT_ELEMENT_TYPE = Symbol.for('react.element')
+const REACT_FRAGMENT_TYPE = Symbol.for('react.fragment')
+
+/**
+ * Minimal serializer for React element trees produced in build mode.
+ * Used to convert the inner JSX of $each / $if callbacks to an HTML string.
+ */
+function serializeNode(node: any): string {
+  if (node === null || node === undefined || node === false || node === true) return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(serializeNode).join('')
+  if (typeof node === 'object') {
+    const type = node.$$typeof === REACT_ELEMENT_TYPE ? node.type : undefined
+    if (type === REACT_FRAGMENT_TYPE) {
+      return serializeNode(node.props.children)
+    }
+    if (typeof type === 'string') {
+      const props = node.props ?? {}
+      // rtpdf-raw elements carry raw Handlebars/HTML content via dangerouslySetInnerHTML
+      if (type === 'rtpdf-raw' && props.dangerouslySetInnerHTML) {
+        return String(props.dangerouslySetInnerHTML.__html)
+      }
+      // Regular HTML element
+      const { children, ...rest } = props
+      const attrs = Object.entries(rest)
+        .map(([k, v]) => ` ${k}="${String(v)}"`)
+        .join('')
+      const innerHtml = serializeNode(children)
+      return `<${type}${attrs}>${innerHtml}</${type}>`
+    }
+    // Unknown object — try toString
+    return String(node)
+  }
+  return ''
+}
+
+/**
+ * Wraps a Handlebars string in a React element that renders it as raw (unescaped)
+ * HTML. Uses a custom `rtpdf-raw` element with dangerouslySetInnerHTML so that
+ * `renderToStaticMarkup` does not escape Handlebars/HTML syntax inside the string.
+ * The compiler strips the `<rtpdf-raw>` wrapper tags in post-processing.
+ */
+function makeReactText(text: string): object {
+  return {
+    $$typeof: REACT_ELEMENT_TYPE,
+    type: 'rtpdf-raw',
+    props: { dangerouslySetInnerHTML: { __html: text } },
+    key: null,
+    ref: null,
+    toString: () => text,
+    valueOf: () => text,
+    [Symbol.toPrimitive]: () => text,
+  }
+}
+
 /**
  * Creates a proxy for use inside an $each callback.
- * Every property access returns `{{this.propName}}`.
+ * Every property access returns a React-renderable Handlebars expression.
  */
 function createEachItemProxy(): any {
   const handler: ProxyHandler<object> = {
     get(_, prop) {
       if (typeof prop === 'symbol') return undefined
-      return {
-        toString: () => `{{this.${prop}}}`,
-        valueOf: () => `{{this.${prop}}}`,
-        [Symbol.toPrimitive]: () => `{{this.${prop}}}`,
-      }
+      // makeReactText already includes toString/valueOf/Symbol.toPrimitive
+      return makeReactText(`{{this.${prop}}}`)
     },
   }
   return new Proxy({}, handler)
@@ -74,22 +127,33 @@ function createBuildProxy(path: string): any {
         return () => `{{${path}}}`
       }
 
+      // React checks these to identify React elements — expose them so React
+      // renders this proxy as a Fragment wrapping the Handlebars expression.
+      if (prop === '$$typeof') return REACT_ELEMENT_TYPE
+      if (prop === 'type') return REACT_FRAGMENT_TYPE
+      if (prop === 'props') return { children: `{{${path}}}` }
+      if (prop === 'key') return null
+      if (prop === 'ref') return null
+
       if (prop === '$each') {
         return (fn: (item: any) => any) => {
           const itemProxy = createEachItemProxy()
           const inner = fn(itemProxy)
-          return `{{#each ${path}}}${inner}{{/each}}`
+          const innerStr = serializeNode(inner)
+          return makeReactText(`{{#each ${path}}}${innerStr}{{/each}}`)
         }
       }
 
       if (prop === '$if') {
         return (thenFn: () => any, elseFn?: () => any) => {
           const thenContent = thenFn()
+          const thenStr = serializeNode(thenContent)
           if (elseFn) {
             const elseContent = elseFn()
-            return `{{#if ${path}}}${thenContent}{{else}}${elseContent}{{/if}}`
+            const elseStr = serializeNode(elseContent)
+            return makeReactText(`{{#if ${path}}}${thenStr}{{else}}${elseStr}{{/if}}`)
           }
-          return `{{#if ${path}}}${thenContent}{{/if}}`
+          return makeReactText(`{{#if ${path}}}${thenStr}{{/if}}`)
         }
       }
 
