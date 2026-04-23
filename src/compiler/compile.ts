@@ -64,6 +64,9 @@ process.stdout.write(html);
     const rawHtml = execSync(`node "${outFile}"`, {
       encoding: 'utf-8',
       env: { ...process.env, NODE_ENV: 'production' },
+      // Large enough for templates with embedded data: URIs (fonts, images).
+      // Default is 1 MB, which trips on realistic PDF templates.
+      maxBuffer: 64 * 1024 * 1024,
     })
     // Strip the <rtpdf-raw> wrapper elements inserted by the build proxy.
     // These are used to pass Handlebars expressions through renderToStaticMarkup

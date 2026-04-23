@@ -16,6 +16,8 @@ const DEFAULT_PDF_OPTIONS: PdfOptions = {
   margin: { top: '20mm', bottom: '20mm', left: '15mm', right: '15mm' },
   landscape: false,
   printBackground: true,
+  waitUntil: 'networkidle0',
+  timeout: 60_000,
 }
 
 export class PdfEngine {
@@ -80,7 +82,10 @@ export class PdfEngine {
     const page = await this.acquirePage()
 
     try {
-      await page.setContent(finalHtml, { waitUntil: 'networkidle0' })
+      await page.setContent(finalHtml, {
+        waitUntil: mergedOptions.waitUntil,
+        timeout: mergedOptions.timeout,
+      })
 
       const pdfBuffer = await page.pdf({
         format: mergedOptions.format,

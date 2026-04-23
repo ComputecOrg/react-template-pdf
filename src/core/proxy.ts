@@ -73,6 +73,8 @@ function serializeNode(node: any): string {
       const { children, ...rest } = props
       const attrs = Object.entries(rest)
         .map(([k, v]) => {
+          // React prop name → HTML attribute name
+          const attrName = k === 'className' ? 'class' : k === 'htmlFor' ? 'for' : k
           if (k === 'style' && typeof v === 'object' && v !== null) {
             const css = Object.entries(v)
               .map(([prop, val]) => {
@@ -82,11 +84,18 @@ function serializeNode(node: any): string {
               .join(';')
             return ` style="${css}"`
           }
-          return ` ${k}="${String(v)}"`
+          return ` ${attrName}="${String(v)}"`
         })
         .join('')
       const innerHtml = serializeNode(children)
       return `<${type}${attrs}>${innerHtml}</${type}>`
+    }
+    // Function component — call it with its props and recurse. Hooks are not
+    // supported here (build mode has no React runtime), which is fine since
+    // hooks don't make sense at compile time anyway.
+    if (typeof type === 'function') {
+      const rendered = (type as (props: any) => any)(element.props ?? {})
+      return serializeNode(rendered)
     }
     return ''
   }
@@ -106,7 +115,12 @@ function makeReactText(text: string): React.ReactElement {
 
 /**
  * Creates a proxy for use inside an $each callback.
- * Every property access returns a React-renderable Handlebars expression.
+ *
+ * Each property access returns a regular build proxy anchored at `this.<prop>`,
+ * which yields the same behavior as top-level proxies: string coercion,
+ * arbitrary nested paths, $each/$if, and React element rendering. Handlebars
+ * resolves `this` to the current iteration item, so `this.cell` on a rows item
+ * means `row.cell`.
  */
 function createEachItemProxy(): any {
   const handler: ProxyHandler<object> = {
@@ -115,18 +129,7 @@ function createEachItemProxy(): any {
         return () => `{{this}}`
       }
       if (typeof prop === 'symbol') return undefined
-      // Return an object with both React element behavior (for JSX) and
-      // string coercion (for template literals like `${item.nome}`)
-      const text = `{{this.${prop}}}`
-      const element = makeReactText(text)
-      return new Proxy({ ...element }, {
-        get(target, p) {
-          if (p === Symbol.toPrimitive || p === 'toString' || p === 'valueOf') {
-            return () => text
-          }
-          return (target as any)[p]
-        },
-      })
+      return createBuildProxy(`this.${String(prop)}`)
     },
   }
   return new Proxy({}, handler)
@@ -160,6 +163,18 @@ function createBuildProxy(path: string): any {
         return (fn: (item: any) => any) => {
           const itemProxy = createEachItemProxy()
           const inner = fn(itemProxy)
+          const innerStr = serializeNode(inner)
+          return makeReactText(`{{#each ${path}}}${innerStr}{{/each}}`)
+        }
+      }
+
+      // Idiomatic alias for $each — lets authors write `items.map(item => …)`
+      // exactly like regular JS arrays. The index argument is accepted but
+      // ignored (Handlebars exposes it as {{@index}} inside the block).
+      if (prop === 'map') {
+        return (fn: (item: any, index?: number) => any) => {
+          const itemProxy = createEachItemProxy()
+          const inner = fn(itemProxy, 0)
           const innerStr = serializeNode(inner)
           return makeReactText(`{{#each ${path}}}${innerStr}{{/each}}`)
         }

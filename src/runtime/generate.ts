@@ -4,6 +4,8 @@ import Handlebars from 'handlebars'
 import puppeteer from 'puppeteer-core'
 import { preloadImages, replaceImageUrls } from './images.js'
 
+export type WaitUntil = 'load' | 'domcontentloaded' | 'networkidle0' | 'networkidle2'
+
 export interface PdfOptions {
   format?: 'A4' | 'A3' | 'Letter' | 'Legal'
   margin?: { top?: string; bottom?: string; left?: string; right?: string }
@@ -12,6 +14,10 @@ export interface PdfOptions {
   headerTemplate?: string
   footerTemplate?: string
   displayHeaderFooter?: boolean
+  /** Puppeteer page.setContent waitUntil. Default 'networkidle0'. */
+  waitUntil?: WaitUntil
+  /** Puppeteer page.setContent timeout in ms. Default 60_000. */
+  timeout?: number
 }
 
 const DEFAULT_OPTIONS: PdfOptions = {
@@ -19,6 +25,8 @@ const DEFAULT_OPTIONS: PdfOptions = {
   margin: { top: '20mm', bottom: '20mm', left: '15mm', right: '15mm' },
   landscape: false,
   printBackground: true,
+  waitUntil: 'networkidle0',
+  timeout: 60_000,
 }
 
 export function loadTemplate(templatePath: string, data: Record<string, any>): string {
@@ -66,7 +74,10 @@ export async function generatePDF(
 
   try {
     const page = await browser.newPage()
-    await page.setContent(finalHtml, { waitUntil: 'networkidle0' })
+    await page.setContent(finalHtml, {
+      waitUntil: mergedOptions.waitUntil,
+      timeout: mergedOptions.timeout,
+    })
 
     const pdfBuffer = await page.pdf({
       format: mergedOptions.format,

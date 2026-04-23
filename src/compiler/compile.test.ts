@@ -31,4 +31,23 @@ describe('compileTemplate', () => {
     expect(result.html).toContain('{{/if}}')
     expect(result.html).toContain('{{nome}}')
   })
+
+  it('compiles nested loops, function components, and className', async () => {
+    const result = await compileTemplate(
+      path.resolve('fixtures/templates/nested-and-components.tsx')
+    )
+
+    // className → class (React-specific attribute names converted to HTML)
+    expect(result.html).toContain('class="report"')
+    expect(result.html).toContain('class="cell"')
+    expect(result.html).not.toContain('className=')
+
+    // Nested iteration: outer $each + inner .map
+    expect(result.html).toContain('{{#each groups}}')
+    expect(result.html).toContain('{{#each this.rows}}')
+    expect(result.html).toContain('{{this.title}}')
+
+    // Function component rendered inside the loop (Cell emits <td class="cell">)
+    expect(result.html).toContain('<td class="cell">{{this.cell}}</td>')
+  })
 })

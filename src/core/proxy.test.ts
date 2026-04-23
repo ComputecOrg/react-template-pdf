@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import React from 'react'
 import { createTemplateProxy } from './proxy.js'
 
 describe('createTemplateProxy', () => {
@@ -78,6 +79,42 @@ describe('createTemplateProxy', () => {
       const $ = createTemplateProxy({ items: [] }, 'build')
       const result = $.items.$each((item: any) => `${item.nome} ${item.valor}`)
       expect(result.props.dangerouslySetInnerHTML.__html).toBe('{{#each items}}{{this.nome}} {{this.valor}}{{/each}}')
+    })
+
+    it('supports nested $each inside $each', () => {
+      const $ = createTemplateProxy({ groups: [] }, 'build')
+      const result = $.groups.$each((group: any) =>
+        React.createElement('div', null,
+          group.rows.$each((row: any) => React.createElement('span', null, row.cell)),
+        ),
+      )
+      expect(result.props.dangerouslySetInnerHTML.__html).toBe(
+        '{{#each groups}}<div>{{#each this.rows}}<span>{{this.cell}}</span>{{/each}}</div>{{/each}}',
+      )
+    })
+
+    it('supports .map as alias for $each', () => {
+      const $ = createTemplateProxy({ items: [] }, 'build')
+      const result = $.items.map((item: any) => `<li>${item.nome}</li>`)
+      expect(result.props.dangerouslySetInnerHTML.__html).toBe('{{#each items}}<li>{{this.nome}}</li>{{/each}}')
+    })
+
+    it('supports arbitrary nested paths on item proxy', () => {
+      const $ = createTemplateProxy({ items: [] }, 'build')
+      const result = $.items.$each((item: any) => item.meta.author.name)
+      expect(result.props.dangerouslySetInnerHTML.__html).toBe(
+        '{{#each items}}{{this.meta.author.name}}{{/each}}',
+      )
+    })
+
+    it('supports $if on nested item property', () => {
+      const $ = createTemplateProxy({ groups: [] }, 'build')
+      const result = $.groups.$each((group: any) =>
+        group.header.$if(() => React.createElement('h1', null, group.header.title)),
+      )
+      expect(result.props.dangerouslySetInnerHTML.__html).toBe(
+        '{{#each groups}}{{#if this.header}}<h1>{{this.header.title}}</h1>{{/if}}{{/each}}',
+      )
     })
   })
 })
